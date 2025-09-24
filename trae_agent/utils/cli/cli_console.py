@@ -45,7 +45,13 @@ class ConsoleStep:
 
     agent_step: AgentStep
     agent_step_printed: bool = False
+    # 是否已经打印过“开始/思考中”的提示，避免重复噪音
+    agent_step_started_printed: bool = False
     lake_view_panel_generator: asyncio.Task[Panel | None] | None = None
+    # 已打印过的工具调用，用于去重（CALLING_TOOL 阶段会多次触发 update）
+    printed_tool_call_ids: set[str] | None = None
+    # 展开/折叠（用于完成卡片的详细工具日志/输出显示）
+    expanded: bool = False
 
 
 class CLIConsole(ABC):
@@ -128,9 +134,10 @@ def generate_agent_step_table(agent_step: AgentStep) -> Table:
     color, emoji = AGENT_STATE_INFO.get(agent_step.state, ("white", "❓"))
 
     # Print the step state in a table
-    table = Table(show_header=False, width=120)
-    table.add_column("Step Number", style="cyan", width=15)
-    table.add_column(f"{agent_step.step_number}", style="green", width=105)
+    # 移除固定宽度，交给容器（RichLog/Terminal）自适应；避免截断
+    table = Table(show_header=False, expand=True, pad_edge=False)
+    table.add_column("Step Number", style="cyan", no_wrap=False)
+    table.add_column(f"{agent_step.step_number}", style="green", no_wrap=False)
 
     # Add status row
     table.add_row(
@@ -149,9 +156,9 @@ def generate_agent_step_table(agent_step: AgentStep) -> Table:
 
         for tool_call in agent_step.tool_calls:
             # Build a tool call table with tool name, arguments and result
-            tool_call_table = Table(show_header=False, width=100)
-            tool_call_table.add_column("Arguments", style="green", width=50)
-            tool_call_table.add_column("Result", style="green", width=50)
+            tool_call_table = Table(show_header=False, expand=True, pad_edge=False)
+            tool_call_table.add_column("Arguments", style="green", no_wrap=False)
+            tool_call_table.add_column("Result", style="green", no_wrap=False)
             tool_result_str = ""
             for tool_result in agent_step.tool_results or []:
                 if tool_result.call_id == tool_call.call_id:

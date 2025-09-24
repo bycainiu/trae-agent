@@ -1,0 +1,35 @@
+team:
+  type: round_robin
+  emit_team_events: true
+  max_turns: 3
+  termination:
+    max_messages: 3
+
+agents:
+  - name: planner
+    project_path: "../../../../../../"
+    system_message: "你是planner：仅输出一句中文要点；禁止工具/函数调用；不要思考过程/代码。"
+    max_steps_override: 3
+    allow_mcp: []
+    extra_task_args: { role: "planner" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+
+  - name: coder
+    project_path: "../../../../../../"
+    system_message: "你是coder：可调用 fs 工具仅用于读取文件/列目录；最后只输出一行简体中文的2条实现要点（用分号分隔）；不得输出代码/英文/道歉/提问。"
+    max_steps_override: 3
+    allow_mcp: ["fs"]
+    extra_task_args: { role: "coder" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+
+  - name: reviewer
+    project_path: "../../../../../../"
+    system_message: "你是reviewer：仅输出一句中文改进建议；禁止工具/函数调用；不要思考过程/代码。"
+    max_steps_override: 3
+    allow_mcp: []
+    extra_task_args: { role: "reviewer" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+

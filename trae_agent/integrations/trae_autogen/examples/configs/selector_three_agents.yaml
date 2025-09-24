@@ -1,0 +1,46 @@
+team:
+  type: selector
+  termination:
+    text_mention: "TERMINATE"
+  selector:
+    allow_repeated_speaker: false
+    provider: openai
+    model: gpt-4o-mini
+    prompt: |
+      You are the team selector. Roles:
+      {roles}
+
+      Conversation so far:
+      {history}
+
+      Candidates: {participants}
+      Choose the single next speaker from candidates. Return only the name.
+
+agents:
+  - name: planner
+    project_path: "../../../../../../"
+    system_message: "You are the planner. Break tasks into steps."
+    max_steps_override: 1
+    allow_mcp: ["fs", "shell"]
+    extra_task_args: { role: "planner" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+
+  - name: coder
+    project_path: "../../../../../../"
+    system_message: "You are the coder. Implement changes precisely."
+    max_steps_override: 1
+    allow_mcp: ["fs", "shell"]
+    extra_task_args: { role: "coder" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+
+  - name: reviewer
+    project_path: "../../../../../../"
+    system_message: "You are the reviewer. Critique and improve output."
+    max_steps_override: 1
+    allow_mcp: ["fs"]
+    extra_task_args: { role: "reviewer" }
+    discover_mcp: true
+    trae_config_file: "../../../../../../trae-agent/trae_config.yaml"
+

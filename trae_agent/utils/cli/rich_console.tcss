@@ -34,3 +34,39 @@ Input {
     height: auto;
     max-height: 3;
 }
+
+/* Sidebar on the right */
+#sidebar_container {
+    dock: right;
+    width: 40;
+    height: 100%;
+    border: solid $primary 50%;
+    background: $boost;
+}
+
+#sidebar_title {
+    content-align: center middle;
+    padding: 1 0 1 0;
+    color: $accent;
+}
+
+#sidebar_body {
+    padding: 1;
+}
+
+.sidebar_kv {
+    padding: 0 0 1 0;
+}
+
+/* Theme tweaks to approach gemini-cli look */
+Static, RichLog, Input {
+    color: #cdd6f4;
+}
+
+#execution_container, #input_container, #footer_container, #sidebar_container {
+    border-title-color: #89b4fa;
+}
+
+.task_display {
+    border: solid #a6e3a1 50%;
+}

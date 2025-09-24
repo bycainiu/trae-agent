@@ -1,0 +1,45 @@
+/* Textual CSS for enterprise-style TUI */
+
+Screen {
+  background: #0f1115;
+  color: #e5e7eb;
+}
+
+#chat_log {
+  background: #14161a;
+  border: round #8ab4f8;
+  padding: 1 1;
+}
+
+#events_log {
+  background: #101318;
+  border: round #a78bfa;
+  padding: 1 1;
+  height: 40%;
+}
+
+#graph_panel {
+  background: #0f141a;
+  border: round #22d3ee;
+  padding: 1 1;
+  height: 60%;
+}
+
+#status_bar {
+  background: #0b0e12;
+  border: tall #475569;
+  height: 3;
+  padding: 0 1;
+}
+
+#user_input {
+  background: #0b0f15;
+  border: round #4ade80;
+  height: 3;
+}
+
+Header, Footer {
+  background: #0b0e12;
+  color: #cbd5e1;
+}
+

@@ -7,6 +7,7 @@ import json
 import traceback
 import uuid
 from typing import override
+import os
 
 from google import genai
 from google.genai import types
@@ -46,6 +47,32 @@ class GoogleClient(BaseLLMClient):
             config=generation_config,
         )
 
+    def _candidate_api_keys(self) -> list[str]:
+        """Return a de-duplicated ordered list of API keys to try.
+        Priority: current self.api_key -> GOOGLE_API_KEYS -> GEMINI_API_KEYS.
+        Multiple keys can be separated by comma/semicolon/whitespace/newlines.
+        """
+        def _split_keys(s: str) -> list[str]:
+            seps = [",", ";", "\n", "\r", "\t", " "]
+            for sep in seps:
+                s = s.replace(sep, "\n")
+            return [k.strip() for k in s.split("\n") if k.strip()]
+
+        ordered: list[str] = []
+        seen: set[str] = set()
+        if getattr(self, "api_key", None):
+            k = self.api_key.strip()
+            if k and k not in seen:
+                ordered.append(k); seen.add(k)
+        for env_name in ("GOOGLE_API_KEYS", "GEMINI_API_KEYS"):
+            v = os.getenv(env_name)
+            if not v:
+                continue
+            for k in _split_keys(v):
+                if k not in seen:
+                    ordered.append(k); seen.add(k)
+        return ordered
+
     @override
     def chat(
         self,
@@ -63,6 +90,34 @@ class GoogleClient(BaseLLMClient):
             current_chat_contents = self.message_history + newly_parsed_messages
         else:
             current_chat_contents = newly_parsed_messages
+
+        # Debug: print request summary
+        if os.getenv("TRAE_LLM_DEBUG") == "1":
+            try:
+                masked = (
+                    (self.api_key[:6] + "..." + self.api_key[-4:])
+                    if getattr(self, "api_key", None) and len(self.api_key) > 10
+                    else "<hidden>"
+                )
+                # Extract last user text if any
+                last_user_txt = ""
+                for c in newly_parsed_messages:
+                    if getattr(c, "role", None) == "user":
+                        for p in getattr(c, "parts", []) or []:
+                            t = getattr(p, "text", None)
+                            if t:
+                                last_user_txt = t
+                print(
+                    f"[LLM][Google] model={model_config.model} temp={model_config.temperature} top_p={model_config.top_p} "
+                    f"max_tokens={model_config.max_tokens} cand={model_config.candidate_count} reuse_history={reuse_history}"
+                )
+                print(f"[LLM][Google] api_key={masked}")
+                if current_system_instruction:
+                    print(f"[LLM][Google] system_instruction={(current_system_instruction[:160] + '...') if len(current_system_instruction or '')>160 else (current_system_instruction or '')}")
+                if last_user_txt:
+                    print(f"[LLM][Google] last_user_input={(last_user_txt[:200] + '...') if len(last_user_txt)>200 else last_user_txt}")
+            except Exception:
+                pass
 
         # Set up generation config
         generation_config = types.GenerateContentConfig(
@@ -97,7 +152,51 @@ class GoogleClient(BaseLLMClient):
             provider_name="Google Gemini",
             max_retries=model_config.max_retries,
         )
-        response = retry_decorator(model_config, current_chat_contents, generation_config)
+
+        # Try multiple API keys (failover): first self.api_key, then GOOGLE_API_KEYS/GEMINI_API_KEYS list
+        response: types.GenerateContentResponse | None = None
+        last_error: Exception | None = None
+        for idx, key in enumerate(self._candidate_api_keys()):
+            try:
+                if key != getattr(self, "api_key", None):
+                    # swap client to new key
+                    self.api_key = key
+                    self.client = genai.Client(api_key=key)
+                if os.getenv("TRAE_LLM_DEBUG") == "1":
+                    try:
+                        mk = (key[:6] + "..." + key[-4:]) if len(key) > 10 else "<hidden>"
+                        print(f"[LLM][Google] trying key[{idx}]={mk}")
+                    except Exception:
+                        pass
+                response = retry_decorator(model_config, current_chat_contents, generation_config)
+                # success
+                break
+            except Exception as e:
+                last_error = e
+                if os.getenv("TRAE_LLM_DEBUG") == "1":
+                    try:
+                        print(f"[LLM][Google] key[{idx}] failed: {e}")
+                    except Exception:
+                        pass
+                continue
+        if response is None:
+            # Exhausted all keys
+            assert last_error is not None
+            raise last_error
+
+        # Debug: response metadata
+        if os.getenv("TRAE_LLM_DEBUG") == "1":
+            try:
+                fr = None
+                if getattr(response, "candidates", None):
+                    fr = getattr(getattr(response.candidates[0], "finish_reason", None), "name", None)
+                um = getattr(response, "usage_metadata", None)
+                print(
+                    f"[LLM][Google] response candidates={len(response.candidates) if getattr(response, 'candidates', None) else 0} "
+                    f"finish_reason={fr} usage_prompt={getattr(um,'prompt_token_count',None)} usage_output={getattr(um,'candidates_token_count',None)}"
+                )
+            except Exception:
+                pass
 
         content = ""
         tool_calls: list[ToolCall] = []

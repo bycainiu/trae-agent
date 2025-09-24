@@ -39,6 +39,7 @@ class ModelConfig:
     top_k: int
     parallel_tool_calls: bool
     max_retries: int
+
     max_tokens: int | None = None  # Legacy max_tokens parameter, optional
     supports_tool_calling: bool = True
     candidate_count: int | None = None  # Gemini specific field
@@ -217,7 +218,8 @@ class Config:
             if config_file is not None:
                 if config_file.endswith(".json"):
                     return cls.create_from_legacy_config(config_file=config_file)
-                with open(config_file, "r") as f:
+                # 明确使用 UTF-8 读取，避免在 Windows 下因 GBK 默认编码导致的解码错误
+                with open(config_file, "r", encoding="utf-8") as f:
                     yaml_config = yaml.safe_load(f)
             elif config_string is not None:
                 yaml_config = yaml.safe_load(config_string)
